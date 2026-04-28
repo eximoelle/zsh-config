@@ -26,12 +26,14 @@ setopt NUMERIC_GLOB_SORT
 
 # `zcolors` дает хорошую базовую палитру для completion и подсветки,
 # но muted-элементы красит в `bright black` (`90` / `fg=8`), который
-# на части тем проваливается почти в фон. Оставляем саму палитру zcolors
-# и меняем только этот проблемный цвет на приглушенный default color.
+# на части тем проваливается почти в фон. Для inline-подсказки
+# используем системный gray из палитры терминала, чтобы он менялся
+# вместе с темой, а в остальной палитре оставляем приглушенный
+# default color.
 () {
   emulate -L zsh
 
-  typeset -g ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=default,faint'
+  typeset -g ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'
 
   local key=''
   for key in comment path_prefix_pathseparator; do
