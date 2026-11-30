@@ -1,6 +1,7 @@
 #autoload
 
 # Универсальное history-меню на базе fzf:
+# - список использует ту же подсветку, что и командная строка Zsh
 # - Enter: заменить текущий буфер выбранными командами
 # - Ctrl-P: вставить выбранные команды ниже текущего буфера
 # - Ctrl-D: удалить выбранные записи напрямую из zsh history
@@ -90,6 +91,158 @@ _hist_fzf_delete_entries() {
   }
 }
 
+_hist_fzf_color_escape() {
+  emulate -L zsh -o extendedglob -o no_aliases
+
+  local target=$1
+  local color=${(L)2}
+  local prefix=3 default_code=39 index='' hex=''
+  local -i red=0 green=0 blue=0
+
+  if [[ $target == bg ]]; then
+    prefix=4
+    default_code=49
+  fi
+
+  case $color in
+    default)
+      REPLY=$'\e['${default_code}'m'
+      return 0
+    ;;
+    <0-255>)
+      index=$color
+    ;;
+    b|bl|black) index=0 ;;
+    r|re|red) index=1 ;;
+    g|gr|gre|gree|green) index=2 ;;
+    y|ye|yel|yell|yello|yellow) index=3 ;;
+    blu|blue) index=4 ;;
+    m|ma|mag|mage|magen|magent|magenta) index=5 ;;
+    c|cy|cya|cyan) index=6 ;;
+    w|wh|whi|whit|white) index=7 ;;
+    \#[0-9a-f]##)
+      hex=${color#\#}
+      if (( ${#hex} == 3 )); then
+        hex=${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}
+      fi
+      (( ${#hex} == 6 )) || return 1
+      (( red = 16#${hex[1,2]}, green = 16#${hex[3,4]}, blue = 16#${hex[5,6]} ))
+      if [[ $target == fg ]]; then
+        REPLY=$'\e[38;2;'${red}';'${green}';'${blue}'m'
+      else
+        REPLY=$'\e[48;2;'${red}';'${green}';'${blue}'m'
+      fi
+      return 0
+    ;;
+    *)
+      return 1
+    ;;
+  esac
+
+  if (( index < 8 )); then
+    REPLY=$'\e['${prefix}${index}'m'
+  elif (( index < 16 )); then
+    REPLY=$'\e['$(( prefix + 6 ))$(( index - 8 ))'m'
+  elif [[ $target == fg ]]; then
+    REPLY=$'\e[38;5;'${index}'m'
+  else
+    REPLY=$'\e[48;5;'${index}'m'
+  fi
+}
+
+_hist_fzf_style_escape() {
+  emulate -L zsh -o no_aliases
+
+  local style=$1 part='' result=$'\e[0m'
+  [[ -z $style || $style == none ]] && {
+    REPLY=$result
+    return 0
+  }
+
+  for part in ${(s:,:)style}; do
+    case $part in
+      fg=*)
+        _hist_fzf_color_escape fg "${part#fg=}" && result+=$REPLY
+      ;;
+      bg=*)
+        _hist_fzf_color_escape bg "${part#bg=}" && result+=$REPLY
+      ;;
+      bold) result+=$'\e[1m' ;;
+      faint) result+=$'\e[2m' ;;
+      italic) result+=$'\e[3m' ;;
+      underline) result+=$'\e[4m' ;;
+      standout) result+=$'\e[7m' ;;
+    esac
+  done
+  REPLY=$result
+}
+
+_hist_fzf_highlight_command() {
+  emulate -L zsh -o extendedglob -o no_aliases
+
+  # zsh-syntax-highlighting не предоставляет отдельный API рендера. Запускаем
+  # его main highlighter на скрытых копиях специальных параметров ZLE, чтобы
+  # получить те же region_highlight и не затронуть настоящий командный буфер.
+  local -h BUFFER=$1 PREBUFFER='' WIDGET=zle-line-pre-redraw
+  local -hi CURSOR=${#BUFFER}
+  local -A zsyh_user_options=("${(@kv)_hist_fzf_user_options}")
+  local -ha region_highlight=() char_styles=()
+  local region='' rest='' style='' last_style=''
+  local char='' escape=''
+  local -i start=0 end=0 i=0
+
+  _zsh_highlight_highlighter_main_paint || {
+    print -rn -- "$BUFFER"
+    return 0
+  }
+
+  for region in "${region_highlight[@]}"; do
+    start=${region%% *}
+    rest=${region#* }
+    end=${rest%% *}
+    style=${rest#* }
+    style=${style%%, memo=*}
+    (( start < 0 )) && start=0
+    (( end > ${#BUFFER} )) && end=${#BUFFER}
+    for (( i = start + 1; i <= end; i++ )); do
+      char_styles[$i]=$style
+    done
+  done
+
+  for (( i = 1; i <= ${#BUFFER}; i++ )); do
+    char=$BUFFER[$i]
+    style=${char_styles[$i]-none}
+
+    if [[ $char == $'\n' ]]; then
+      print -rn -- $'\e[0m\n\t'
+      last_style=''
+      continue
+    fi
+
+    if [[ $style != $last_style ]]; then
+      _hist_fzf_style_escape "$style"
+      escape=$REPLY
+      print -rn -- "$escape"
+      last_style=$style
+    fi
+    print -rn -- "$char"
+  done
+  print -rn -- $'\e[0m'
+}
+
+_hist_fzf_print_colored_history() {
+  emulate -L zsh -o no_aliases
+
+  local id=''
+  for id in "$@"; do
+    print -rn -- "$id"$'\t'
+    _hist_fzf_highlight_command "${history[$id]}"
+    print -rn -- $'\0'
+  done
+}
+
+local -A _hist_fzf_user_options
+_hist_fzf_user_options=("${(kv)options[@]}")
 emulate -L zsh -o extendedglob -o pipefail -o no_aliases
 zmodload -F zsh/parameter p:{commands,history} 2> /dev/null || {
   print -u2 -- 'hist-fzf-widget: failed to load zsh history support'
@@ -106,9 +259,11 @@ local fzf_cmd='fzf'
 local preview_cmd='printf "%s\n" {} | cut -f2-'
 local info_cmd='rest=${FZF_INFO#* }; if [ "$rest" = "$FZF_INFO" ]; then printf "%s/%s" "$FZF_POS" "$FZF_MATCH_COUNT"; else printf "%s/%s %s" "$FZF_POS" "$FZF_MATCH_COUNT" "$rest"; fi'
 local header='Enter: load  Ctrl-P: paste below  Ctrl-D: delete  Space: mark  Esc: cancel  Ctrl-/: preview'
+local multiline_indent=$'\n\t'
 local selected='' query='' key='' line='' id='' ret=0
 local cmd='' block=''
 local first_selected_offset=0
+local -i colorize_history=0
 local -a history_ids=()
 local -a ids=()
 local -a cmds=()
@@ -117,6 +272,9 @@ local -a lines=()
 if (( ${+commands[bat]} )); then
   preview_cmd+=' | bat --language=sh --style=plain --color=always'
 fi
+
+(( ${+functions[_zsh_highlight_highlighter_main_paint]} )) &&
+    colorize_history=1
 
 (( ${+functions[__fzfcmd]} )) &&
     fzf_cmd="$(__fzfcmd)"
@@ -149,14 +307,23 @@ while true; do
     --prompt 'history> '
   )
 
+  (( colorize_history )) && opts+=( --ansi )
+
   [[ -n $initial_query ]] &&
       opts+=( --query "$initial_query" )
 
   selected="$(
+    # При раннем выборе fzf закрывает stdin, а еще работающий producer получает
+    # SIGPIPE. Статусом операции должен оставаться статус самого fzf.
+    setopt localoptions no_pipefail
     {
-      for id in $history_ids; do
-        printf '%s\t%s\0' "$id" "${history[$id]//$'\n'/$'\n\t'}"
-      done
+      if (( colorize_history )); then
+        _hist_fzf_print_colored_history "${history_ids[@]}"
+      else
+        for id in $history_ids; do
+          printf '%s\t%s\0' "$id" "${history[$id]//$'\n'/$multiline_indent}"
+        done
+      fi
     } |
     FZF_DEFAULT_OPTS_FILE='' \
     ${=fzf_cmd} $opts

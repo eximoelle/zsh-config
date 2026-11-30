@@ -6,14 +6,14 @@
 - единая модель кастомизации: правки делаются прямо в модулях `rc.d/*`
 - установка и бэкап существующей конфигурации через Make
 - приглашение шелла на штатной системе `promptinit` с переключаемыми темами `default`, `pure` и `starship`
-- стартовая тема `starship git-right` с фоллбэком: `pure`, затем built-in `default`, если `starship` или `Pure` недоступны
+- стартовая тема `starship wezterm-status` с фоллбэком: `pure`, затем built-in `default`, если `starship` или `Pure` недоступны
 - симпатичные минималистичные Starship-пресеты в `.config/zsh/themes/starship` и helper-команда `prompt-theme`
 - готовый набор плагинов + автоинициализация Znap
 - `fzf`-интеграция для истории, файлов и перехода по каталогам, с превью через `bat`/`eza`, если они установлены
 - привычные `ls`-алиасы поверх `eza` для короткого, длинного и tree-режимов
 - штатная shell integration для WezTerm: prompt-зоны и корректный `cwd` для новых вкладок/окон
 - автозагружаемые функции из `.config/zsh/functions/auto`
-- `less` настроен на word wrap и использует `lesspipe.sh`, если тот установлен
+- `less` использует опции Git для вывода, переносит строки по словам и подключает `lesspipe.sh`, если тот установлен
 - подробные комментарии в коде на русском языке, мотивирующие освоить, адаптировать под себя и не забыть основные фишки Zsh и структуру конфига
 
 ## Структура репозитория
@@ -50,7 +50,7 @@ sudo dnf install zsh
 
    Что из этого зачем:
 
-   - `starship` нужен для темы prompt по умолчанию (`starship git-right`)
+   - `starship` нужен для темы prompt по умолчанию (`starship wezterm-status`)
    - `fzf` нужен для history/file/cd-виджетов из `80-fzf.zsh`
    - `lesspipe` помогает `less` лучше читать архивы и нетекстовые форматы
    - `bat` и `eza` необязательны, но дают хорошие preview-окна в `fzf`
@@ -163,6 +163,7 @@ prompt -l
 prompt -p
 prompt pure
 prompt starship
+prompt starship wezterm-status
 prompt starship git-right
 prompt starship minimal
 prompt starship nerd
@@ -178,11 +179,15 @@ prompt-theme preview starship:nerd
 
 Стрелка вверх открывает общее history-меню `hist-fzf-widget`. `Ctrl-X c` открывает fuzzy-переход по каталогам.
 
+Меню истории использует подсветку командной строки, если загружен `zsh-syntax-highlighting`.
+
 Если есть `bat` и `eza`, они используются для preview файлов и директорий
 
 ## WezTerm
 
 Модуль `85-wezterm.zsh` ничего не делает вне WezTerm. Внутри WezTerm он подключает официальный `wezterm.sh`. Это даёт prompt marks, актуальный `cwd` для новых вкладок и pane user vars для дальнейшей кастомизации tab/status.
+
+Модуль передаёт текущую ветку или описание коммита через переменную панели `WEZTERM_GIT`. Для отображения в строке состояния настройте обработчик `update-status` в конфигурации WezTerm. Чтобы показывать ветку в самом приглашении Zsh, используйте `prompt starship git-right`.
 
 ## Встроенные autoload-команды
 

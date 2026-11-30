@@ -64,6 +64,13 @@ export PAGER=less
 # обычную переменную окружения.
 export -UT LESS less ' '
 
+# Сохраняем стандартное поведение Git и при явно заданной переменной LESS:
+# -R отображает ANSI-цвета, -F выходит при одном экране, -X не переключает экран.
+for less_option in -R -F -X; do
+    (( ${less[(Ie)$less_option]} )) || less+=( "$less_option" )
+done
+unset less_option
+
 # Переносим длинные строки в less по словам, а не посреди слова.
 (( ${less[(Ie)--wordwrap]} )) ||
     less+=( --wordwrap )

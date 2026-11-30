@@ -1,0 +1,24 @@
+# Git-контекст намеренно отсутствует в prompt: `zsh/rc.d/85-wezterm.zsh`
+# передает ветку в status bar WezTerm, который не входит в копируемый текст.
+add_newline = false
+command_timeout = 500
+format = "$python$directory$character"
+right_format = ""
+
+[character]
+success_symbol = "[%](bold green) "
+error_symbol = "[%](bold red) "
+vimcmd_symbol = "[%](bold yellow) "
+
+[directory]
+format = "[$path]($style)[$read_only]($read_only_style) "
+style = "blue"
+truncation_length = 3
+truncation_symbol = "../"
+fish_style_pwd_dir_length = 1
+
+[python]
+pyenv_version_name = true
+pyenv_prefix = ""
+format = "[(${version})( (${virtualenv}))]($style) "
+style = "yellow"

@@ -6,7 +6,8 @@
 
 typeset -g PROMPT_THEME_DIR=${ZDOTDIR:-$HOME/.config/zsh}/themes
 typeset -g PROMPT_STARSHIP_THEME_DIR=$PROMPT_THEME_DIR/starship
-typeset -g PROMPT_STARSHIP_DEFAULT_PRESET=git-right
+# Git-контекст рисуется WezTerm в status bar, а не в терминальной строке.
+typeset -g PROMPT_STARSHIP_DEFAULT_PRESET=wezterm-status
 
 # Pure не нужно source'ить: достаточно добавить его каталог в fpath, тогда
 # promptinit увидит `prompt_pure_setup` как обычную тему Zsh.
